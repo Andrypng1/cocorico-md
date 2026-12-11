@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<previews>
+  <preview skill="correccion-color-video" title="Demo · corrección de color" note="Ejemplo de nivelado SDR Rec.709">
+    <scene type="beforeafter" duration="3000">
+      <before background="#654C3C">Rostro anaranjado, sombras cerradas y ventana demasiado brillante.</before>
+      <after at="1250" background="#423952">Piel neutra, sombras con detalle y luces altas controladas.</after>
+    </scene>
+  </preview>
+  <preview skill="cortes-de-dialogo" title="Demo · limpieza del diálogo" note="Se conserva una toma completa y suena natural.">
+    <scene type="beforeafter" duration="3000">
+      <before>“Hoy… eh, hoy vamos a… hoy vamos a editar la entrevista.”</before>
+      <after at="1150">“Hoy vamos a editar la entrevista.”</after>
+    </scene>
+  </preview>
+  <preview skill="efectos-sonido-editoriales" title="Demo · efectos editoriales" note="Simulación visual de eventos de audio.">
+    <scene type="steps" duration="3000">
+      <step at="300">00:01.20 · Entra el título; golpe breve.</step>
+      <step at="950">00:02.10 · Zoom de énfasis; desplazamiento suave.</step>
+      <step at="1750">00:02.90 · Corte al recurso; transición corta.</step>
+      <step at="2440">La voz sigue clara y al frente.</step>
+    </scene>
+  </preview>
+  <preview skill="entrega-plataforma" title="Demo · entrega para Reels" note="Ejemplo de revisión y exportación.">
+    <scene type="steps" duration="3000">
+      <step at="300">Revisar encuadre vertical y zonas seguras.</step>
+      <step at="1020">Comprobar subtítulos y niveles de audio.</step>
+      <step at="1920">Exportar el máster vertical y revisar su reproducción.</step>
+    </scene>
+  </preview>
+  <preview skill="impeccable" title="Demo · jerarquía de interfaz" note="Ejemplo de refinamiento de una cabecera.">
+    <scene type="beforeafter" duration="3000">
+      <before>Cabecera con varias acciones del mismo peso y texto redundante.</before>
+      <after at="1200">Título breve, una acción principal visible y controles secundarios agrupados.</after>
+    </scene>
+  </preview>
+  <preview skill="musica-de-fondo-video" title="Demo · música bajo la voz" note="Simulación visual de automatización de volumen.">
+    <scene type="steps" duration="3000">
+      <step at="250">Empieza la música en la intro.</step>
+      <step at="900">Entra la voz. La música baja suavemente.</step>
+      <step at="1880">Pausa del diálogo. La música recupera nivel.</step>
+    </scene>
+  </preview>
+  <preview skill="subtitulos-uno-a-uno" title="Demo · una palabra en pantalla" note="Ejemplo visual sin audio." aspect="vertical">
+    <scene type="text" duration="3000" position="top" color="#FFFFFF">
+      <word at="180">así</word><word at="450">se</word><word at="690">mueven</word><word at="1120">mis</word><word at="1450">subtítulos</word>
+    </scene>
+  </preview>
+  <preview skill="zooms-editoriales" title="Demo · acercamiento editorial" note="Ejemplo de énfasis en una entrevista.">
+    <scene type="steps" duration="3000">
+      <step at="350">Plano base mientras se presenta la idea.</step>
+      <step at="1050">Acercamiento breve en la frase importante.</step>
+      <step at="2080">Regreso al encuadre base al cerrar el punto.</step>
+    </scene>
+  </preview>
+  <preview skill="zooms-reels-por-bloques" title="Demo · zooms por bloques" note="Ejemplo de ritmo para un Reel explicativo.">
+    <scene type="steps" duration="3000">
+      <step at="250">Contexto · plano base.</step>
+      <step at="900">Cifra clave · acercamiento y sostén.</step>
+      <step at="1810">Idea nueva · vuelta al plano base.</step>
+      <step at="2520">Remate · énfasis breve.</step>
+    </scene>
+  </preview>
+</previews>
+
