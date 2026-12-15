@@ -83,6 +83,7 @@ namespace Cocorico
             search = Get<TextBox>("Search");
             preview = Get<FlowDocumentScrollViewer>("Preview");
             Get<Viewbox>("Logo").Child = Rooster();
+            Get<Viewbox>("ImportGuide").Child = Rooster();
             window.Icon = LogoBitmap(128);
             window.Title += " · " + Assets.GetName().Version;
             changes.Tick += (s, e) => { changes.Stop(); Run(Refresh); };
@@ -96,26 +97,28 @@ namespace Cocorico
             LoadSources();
             Click("NewSkill", New);
             Click("Import", () => ImportMenu("Import", true));
-            Click("EmptySearch", FindFromHome);
+            Click("HomeNew", New);
+            Click("HomeOpenLibrary", () => NavigateHub(HubPage.Library));
+            Click("LibraryEmptyAction", () =>
+            {
+                if (All.Any())
+                {
+                    search.Clear();
+                    filter.SelectedItem = "Todos";
+                    search.Focus();
+                }
+                else ImportMenu("LibraryEmptyAction", true);
+            });
+            Click("HomeImport", () => ImportMenu("HomeImport", true));
             Click("Assistant", () => OpenAssistant(""));
             Click("HomeNav", () => NavigateHub(HubPage.Home));
             Click("LibraryNav", () => NavigateHub(HubPage.Library));
+            Click("DiscoverNav", OpenDiscover);
             Click("FilterAll", () => SetLibraryFilter("Todos"));
             Click("FilterFavorites", () => SetLibraryFilter("Favoritas"));
             Click("FilterRecent", () => SetLibraryFilter("Recientes"));
             Click("BackToSkill", BackToSkill);
             Click("EditorMore", EditorActions);
-            Get<TextBox>("AssistantTask").KeyDown += (s, e) =>
-            {
-                if (e.Key != Key.Enter) return;
-                e.Handled = true;
-                Run(FindFromHome);
-            };
-            Get<TextBox>("AssistantTask").TextChanged += (s, e) =>
-            {
-                Get<ContentControl>("HomeResult").Content = null;
-                Get<Button>("EmptySearch").Style = (Style)window.Resources["Primary"];
-            };
             Click("QuickPicker", OpenQuickPicker);
             Click("CancelAgent", CancelAgentRequest);
             Click("OpenAgentResult", OpenDeferredAgentResult);
@@ -237,6 +240,40 @@ namespace Cocorico
             MessageBox.Show(window, error.Message, "Cocorico MD", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
+        readonly System.Windows.Threading.DispatcherTimer receiptTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+
+        void HideReceipt(object sender, EventArgs e)
+        {
+            receiptTimer.Stop();
+            Get<StackPanel>("TransferReceipt").Visibility = Visibility.Collapsed;
+        }
+
+        void ShowReceipt(IEnumerable<string> sources, string destination)
+        {
+            var names = sources.ToArray();
+            var receipt = Get<StackPanel>("TransferReceipt");
+            receipt.Children.Clear();
+            receipt.ToolTip = String.Join(", ", names) + " → " + destination;
+            receipt.Visibility = Visibility.Visible;
+            foreach (var name in names.Take(2))
+            {
+                var label = new TextBlock { Text = name, Foreground = Ink, MaxWidth = 92,
+                    TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 4, 0) };
+                receipt.Children.Add(label);
+                Animate(label, -6 * receipt.Children.Count, .55);
+            }
+            if (names.Length > 2) receipt.Children.Add(new TextBlock { Text = "+" + (names.Length - 2), Foreground = Muted });
+            var connector = new TextBlock { Text = " ─→ ", Foreground = Accent };
+            receipt.Children.Add(connector);
+            Animate(connector, -4, .4);
+            receipt.Children.Add(new TextBlock { Text = destination + " ✓", Foreground = Accent,
+                MaxWidth = 150, TextTrimming = TextTrimming.CharacterEllipsis });
+            receiptTimer.Stop();
+            receiptTimer.Tick -= HideReceipt;
+            receiptTimer.Tick += HideReceipt;
+            receiptTimer.Start();
+        }
+
         void Status(string message)
         {
             var status = Get<TextBlock>("Status");
@@ -290,7 +327,7 @@ namespace Cocorico
         {
             bool enabled = !scanning && !copying;
             list.IsEnabled = filter.IsEnabled = sort.IsEnabled = versions.IsEnabled = enabled;
-            foreach (string name in new[] { "Import", "EmptySearch", "Assistant", "QuickPicker", "NewSkill", "Project", "Settings", "Install", "Export", "ExportLibraryZip", "Attach", "Compare", "History", "CreateDemo" })
+            foreach (string name in new[] { "Import", "HomeNew", "HomeImport", "LibraryEmptyAction", "Assistant", "QuickPicker", "NewSkill", "Project", "Settings", "Install", "Export", "ExportLibraryZip", "Attach", "Compare", "History", "CreateDemo" })
                 Get<Button>(name).IsEnabled = enabled;
             foreach (string name in new[] { "HomeNav", "LibraryNav", "FilterAll", "FilterFavorites", "FilterRecent", "BackToSkill", "EditorMore", "SkillPane", "TestPane", "LabPane" })
                 Get<FrameworkElement>(name).IsEnabled = enabled;
@@ -364,6 +401,14 @@ namespace Cocorico
             filter.SelectedItem = filter.Items.Contains(selected) ? selected : "Todos";
             busy = false;
             RenderList();
+            var guide = Get<Viewbox>("ImportGuide");
+            bool empty = !All.Any() && errors.Count == 0;
+            if (empty && guide.Visibility != Visibility.Visible)
+            {
+                guide.Visibility = Visibility.Visible;
+                Animate(guide, 8, .55);
+            }
+            if (!empty) guide.Visibility = Visibility.Collapsed;
             RenderRecent();
             RefreshHubSkill();
             RenderVersions();
@@ -430,6 +475,8 @@ namespace Cocorico
             }));
         }
 
+        string importedHighlight;
+
         void RenderList(string preserveSelection = null)
         {
             string query = search.Text.Trim();
@@ -467,16 +514,27 @@ namespace Cocorico
                 AddCatalogMarks(tile, group.Key, group);
                 string[] agents = group.Where(Installed).Select(c => c.Root.Agent).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
                 tableRows.Add(new LibraryTableRow { Name = group.Key, Agents = agents.Length == 0 ? "—" : String.Join(", ", agents),
+                    AgentBadges = agents.Select(AgentBadge).ToArray(),
                     Warnings = group.Count(c => CatalogWarning(c).Length != 0) + (DuplicateKind(group.ToList()) == 2 ? 1 : 0),
                     Modified = group.Max(c => c.Modified), Size = group.Max(c => System.Text.Encoding.UTF8.GetByteCount(c.Text)) });
-                if (group.Select(c => c.Label).Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any() &&
-                    agents.Any(origin => Same(origin, "Codex")))
+                if (agents.Length != 0)
                 {
-                    var badge = new Border { Background = Soft, CornerRadius = new CornerRadius(8),
-                        Padding = new Thickness(6, 2, 6, 2), Margin = new Thickness(8, 0, 0, 0),
-                        Child = new TextBlock { Text = "Codex", FontSize = 10, Foreground = Accent } };
-                    DockPanel.SetDock(badge, Dock.Right);
-                    tile.Children.Add(badge);
+                    var badges = new StackPanel { Orientation = Orientation.Horizontal, ToolTip = String.Join(", ", agents) };
+                    foreach (var badge in agents.Take(3).Select(AgentBadge))
+                    {
+                        FrameworkElement icon = badge.Mark == null
+                            ? (FrameworkElement)new TextBlock { Text = badge.Icon, Foreground = badge.Color }
+                            : new System.Windows.Shapes.Path { Data = badge.Mark, Stroke = badge.Color, StrokeThickness = 1.5,
+                                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+                                StrokeLineJoin = PenLineJoin.Round, Stretch = Stretch.Uniform, Width = 15, Height = 15 };
+                        icon.Margin = new Thickness(5, 0, 0, 0);
+                        icon.VerticalAlignment = VerticalAlignment.Center;
+                        icon.ToolTip = badge.Name;
+                        badges.Children.Add(icon);
+                    }
+                    if (agents.Length > 3) badges.Children.Add(new TextBlock { Text = " +" + (agents.Length - 3), Foreground = Muted });
+                    DockPanel.SetDock(badges, Dock.Right);
+                    tile.Children.Add(badges);
                 }
                 tile.Children.Add(new TextBlock { Text = group.Key, FontSize = 14, FontWeight = FontWeights.SemiBold,
                     Foreground = Ink, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
@@ -486,6 +544,12 @@ namespace Cocorico
                 AutomationProperties.SetName(item, group.Key + ", " + (agents.Length == 0 ? "sin instalar" : String.Join(", ", agents)));
                 list.Items.Add(item);
                 if (Same(group.Key, selected)) list.SelectedItem = item;
+                if (Same(group.Key, importedHighlight))
+                {
+                    importedHighlight = null;
+                    list.ScrollIntoView(item);
+                    Animate(tile, -6, .55);
+                }
             }
             UpdateLibraryTable(tableRows, selected);
             int count = list.Items.Count;
@@ -854,7 +918,7 @@ namespace Cocorico
                     return backup.Length == 0 ? "Skill disponible · " + root.Label : "Skill actualizada · Respaldo: " + backup;
                 };
                 return review;
-            }, () => { if (selectTarget) SetSaved(Path.Combine(target, "SKILL.md"), root, text); });
+            }, () => { if (selectTarget) SetSaved(Path.Combine(target, "SKILL.md"), root, text); ShowReceipt(new[] { metadata.Name }, root.Agent); });
         }
 
         void Keys(object sender, KeyEventArgs e)

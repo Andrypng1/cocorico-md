@@ -200,6 +200,25 @@ namespace Cocorico
                 is System.Windows.Documents.Table, "Tabla Markdown");
             VerifyQuickPicker(app, folder);
             VerifySubtitleDemo(app);
+            string discoveryEvidence;
+            var editing = Manifest.Read("---\nname: video-editing\ndescription: Edición de video y audio.\n---\n" +
+                "## Captions\n\nSynchronize word-by-word captions to the audio using individual timestamps.");
+            var task = DiscoveryWords("subtítulos palabra por palabra");
+            Check(DiscoveryMatch(editing, task, out discoveryEvidence) > 0 && discoveryEvidence.Contains("timestamps"),
+                "Descubrir encuentra una capacidad respaldada por el cuerpo de una skill general");
+            editing.Body = "This workflow edits audio and mentions captions.";
+            Check(DiscoveryMatch(editing, task, out discoveryEvidence) == 0,
+                "Descubrir descarta menciones parciales");
+            editing.Body = "## Short-form video\n\nUse this editing workflow for short-form videos and export in a vertical format.";
+            Check(DiscoveryMatch(editing, DiscoveryWords("edición de reels"), out discoveryEvidence) > 0,
+                "Descubrir relaciona edición de reels con short-form video");
+            Check(DiscoveryWords("edición de vídeo").SequenceEqual(DiscoveryWords("edicion de video")),
+                "Descubrir normaliza las tildes");
+            editing.Body = "An unrelated architecture workflow happens to mention SQL.";
+            Check(DiscoveryMatch(editing, DiscoveryWords("sql"), out discoveryEvidence) == 0,
+                "Una mención de SQL en el cuerpo no basta");
+            Check(AgentBadge("ChatGPT").Mark != null && AgentBadge("Codex").Mark != null && AgentBadge("Codex").Name == "Codex", "Las rutas de Codex muestran la marca de OpenAI y conservan el nombre del agente");
+
             VerifyImport(app, folder);
             VerifyCatalogFeatures(app, folder);
             VerifyPreviewDocuments(folder);
@@ -226,25 +245,38 @@ namespace Cocorico
         static void VerifyWorkspaceNavigation(App app, string folder)
         {
             app.NavigateHub(HubPage.Home);
-            app.Get<TextBox>("AssistantTask").Text = "limpiar una entrevista";
-            app.FindFromHome();
+            app.RememberSkill("preparar-exportacion");
+            app.RenderRecent();
             app.window.UpdateLayout();
-            Check(VisualChildren<Button>(app.Get<ContentControl>("HomeResult")).Any(button => Equals(button.Content, "Ver ficha")),
-                "Inicio muestra la mejor coincidencia");
+            Check(app.Get<Button>("HomeNew").IsVisible && app.Get<Button>("HomeImport").IsVisible &&
+                app.Get<WrapPanel>("RecentSkills").Children.OfType<Button>().Any(button => Equals(button.Content, "preparar-exportacion")),
+                "Inicio muestra los accesos y las skills recientes");
             SaveWorkspaceFrame(app, folder, "inicio.png");
-            app.Get<TextBox>("AssistantTask").Text = "zzsincoincidencia";
-            app.FindFromHome();
-            app.window.UpdateLayout();
-            Check(VisualChildren<Button>(app.Get<ContentControl>("HomeResult")).Any(button => Equals(button.Content, "Crear borrador")),
-                "Inicio ofrece crear una skill para una tarea sin coincidencias");
             app.SetLibraryFilter("Recientes");
             Check(app.hubPage == HubPage.Library && (string)app.filter.SelectedItem == "Recientes", "Vista Biblioteca y filtro rápido");
+            Check(ReferenceEquals(app.Get<ContentControl>("TableControls").Content, app.Get<StackPanel>("LibraryControls")) &&
+                app.Get<Border>("SidebarPane").Visibility == Visibility.Collapsed &&
+                app.Get<GridSplitter>("SidebarSplitter").Visibility == Visibility.Collapsed,
+                "Biblioteca conserva los controles y oculta la barra lateral");
+            var savedWidth = app.window.Width;
+            app.window.Width = 840;
+            app.window.UpdateLayout();
+            var discover = app.Get<Button>("DiscoverNav");
+            var picker = app.Get<Button>("QuickPicker");
+            var assistant = app.Get<Button>("Assistant");
+            Check(discover.TranslatePoint(new Point(discover.ActualWidth, 0), app.window).X <= picker.TranslatePoint(new Point(0, 0), app.window).X &&
+                picker.TranslatePoint(new Point(picker.ActualWidth, 0), app.window).X <= assistant.TranslatePoint(new Point(0, 0), app.window).X &&
+                picker.ActualWidth >= 96, "La navegación y la búsqueda caben a 840 px");
+            app.window.Width = savedWidth;
             app.SetLibraryFilter("Todos");
             app.OpenLibraryPreview("preparar-exportacion");
+            Check(ReferenceEquals(app.Get<ContentControl>("SidebarControls").Content, app.Get<StackPanel>("LibraryControls")) &&
+                app.Get<Border>("SidebarPane").Visibility == Visibility.Visible, "La ficha recupera la barra lateral");
+
             app.window.UpdateLayout();
             var pane = app.Get<ScrollViewer>("SkillPane");
             Check(VisualChildren<Button>(pane).Any(button => Equals(button.Content, "Instalar en…")) &&
-                VisualChildren<Button>(pane).Any(button => Equals(button.Content, "Más acciones ▾")),
+                VisualChildren<Button>(pane).Any(button => Equals(System.Windows.Automation.AutomationProperties.GetName(button), "Más acciones") && Equals(button.ToolTip, "Más acciones")),
                 "Ficha sin instalar prioriza la instalación");
             SaveWorkspaceFrame(app, folder, "ficha.png");
             var skill = app.hubSkill;
@@ -713,8 +745,8 @@ namespace Cocorico
         static void VerifySubtitleDemo(App app)
         {
             Check(SubtitleDemo.WordIndex(0) == -1 && SubtitleDemo.WordIndex(200) == 0 &&
-                SubtitleDemo.WordIndex(450) == 1 && SubtitleDemo.WordIndex(1450) == 4, "La palabra nueva reemplaza a la anterior");
-            Check(Math.Abs(SubtitleDemo.EntryScale(450) - .98) < .0001 && SubtitleDemo.EntryScale(550) == 1,
+                SubtitleDemo.WordIndex(690) == 1 && SubtitleDemo.WordIndex(1250) == 2, "La palabra nueva reemplaza a la anterior");
+            Check(Math.Abs(SubtitleDemo.EntryScale(690) - .96) < .0001 && SubtitleDemo.EntryScale(790) == 1,
                 "Microzoom de entrada sin sobrepasar el tamaño final");
             CheckDialog(app, () => app.QuickPicker(command => { throw new InvalidOperationException(command); },
                 SubtitleDemo.SkillName), "Buscar skills", dialog =>
@@ -870,4 +902,5 @@ namespace Cocorico
     }
 }
 #endif
+
 

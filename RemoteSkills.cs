@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -140,7 +140,7 @@ namespace Cocorico
             }
         }
 
-        static void Download(Uri url, Stream output)
+        static void Download(Uri url, Stream output, string githubToken = null)
         {
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
             var clock = Stopwatch.StartNew();
@@ -152,6 +152,8 @@ namespace Cocorico
                 request.AllowAutoRedirect = false;
                 request.Timeout = request.ReadWriteTimeout = remaining;
                 request.UserAgent = "Cocorico-MD";
+                if (!String.IsNullOrWhiteSpace(githubToken) && url.Host == "api.github.com")
+                    request.Headers[HttpRequestHeader.Authorization] = "Bearer " + githubToken;
                 using (var timeout = new Timer(state => request.Abort(), null, remaining, Timeout.Infinite))
                 using (var response = (HttpWebResponse)request.GetResponse())
                 {
@@ -250,8 +252,13 @@ namespace Cocorico
             fields.Children.Add(input);
             fields.Children.Add(warning);
             dialog.Loaded += (s, e) => input.Focus();
-            if (!ShowPanel(dialog) || !CanLeave()) return;
-            string url = input.Text.Trim();
+            if (!ShowPanel(dialog)) return;
+            ImportRemote(input.Text.Trim());
+        }
+
+        void ImportRemote(string url)
+        {
+            if (copying || !CanLeave()) return;
             StartRemoteWork("Descargando skill…");
             Work(() =>
             {
@@ -260,7 +267,7 @@ namespace Cocorico
                 finally { CleanRemote(fetched.Stage); }
             }, copy =>
             {
-                try { RecordSource(copy.Key, ResolveInputUrl(url)); Show(copy); RememberSkill(copy.Key); }
+                try { RecordSource(copy.Key, ResolveInputUrl(url)); Show(copy); importedHighlight = copy.Key; RememberSkill(copy.Key); }
                 finally { FinishPackage("Skill importada · Usa Instalar en… para elegir el agente.", true); }
             }, RemoteError);
         }

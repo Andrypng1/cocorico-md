@@ -11,7 +11,7 @@ namespace Cocorico
 {
     sealed partial class App
     {
-        enum HubPage { Home, Library, Skill, Editor, Test, Lab }
+        enum HubPage { Home, Library, Skill, Editor, Test, Lab, Discover }
         HubPage hubPage;
         Copy hubSkill;
         string hubAgent, hubSignature;
@@ -20,16 +20,36 @@ namespace Cocorico
 
         void ShowHubPage(HubPage page)
         {
-            if (hubPage != page) StopHubMedia();
+            bool changed = hubPage != page;
+            if (changed) StopHubMedia();
             hubPage = page;
+            if (changed && (page == HubPage.Library || Get<ContentControl>("TableControls").Content != null))
+                PlaceLibraryControls(page == HubPage.Library);
             Get<ScrollViewer>("Start").Visibility = page == HubPage.Home ? Visibility.Visible : Visibility.Collapsed;
             Get<Grid>("LibraryPane").Visibility = page == HubPage.Library ? Visibility.Visible : Visibility.Collapsed;
             Get<ScrollViewer>("SkillPane").Visibility = page == HubPage.Skill ? Visibility.Visible : Visibility.Collapsed;
             Get<Grid>("EditorPane").Visibility = page == HubPage.Editor ? Visibility.Visible : Visibility.Collapsed;
             Get<ScrollViewer>("TestPane").Visibility = page == HubPage.Test ? Visibility.Visible : Visibility.Collapsed;
             Get<ScrollViewer>("LabPane").Visibility = page == HubPage.Lab ? Visibility.Visible : Visibility.Collapsed;
+            Get<ScrollViewer>("DiscoverPane").Visibility = page == HubPage.Discover ? Visibility.Visible : Visibility.Collapsed;
+            Get<Button>("DiscoverNav").Background = page == HubPage.Discover ? Soft : Brushes.Transparent;
+            if (changed) Animate(Get<FrameworkElement>(page == HubPage.Home ? "Start" : page == HubPage.Library ? "LibraryPane" : page == HubPage.Skill ? "SkillPane" : page == HubPage.Editor ? "EditorPane" : page == HubPage.Test ? "TestPane" : page == HubPage.Discover ? "DiscoverPane" : "LabPane"), 4, .85);
             Get<Button>("HomeNav").Background = page == HubPage.Home ? Soft : Brushes.Transparent;
-            Get<Button>("LibraryNav").Background = page == HubPage.Home ? Brushes.Transparent : Soft;
+            Get<Button>("LibraryNav").Background = page == HubPage.Home || page == HubPage.Discover ? Brushes.Transparent : Soft;
+        }
+
+        void PlaceLibraryControls(bool inTable)
+        {
+            var sidebar = Get<ContentControl>("SidebarControls");
+            var table = Get<ContentControl>("TableControls");
+            var controls = Get<StackPanel>("LibraryControls");
+            (inTable ? sidebar : table).Content = null;
+            (inTable ? table : sidebar).Content = controls;
+            Get<Border>("SidebarPane").Visibility = inTable ? Visibility.Collapsed : Visibility.Visible;
+            Get<GridSplitter>("SidebarSplitter").Visibility = inTable ? Visibility.Collapsed : Visibility.Visible;
+            var workspace = Get<Grid>("WorkspacePane");
+            Grid.SetColumn(workspace, inTable ? 0 : 1);
+            Grid.SetColumnSpan(workspace, inTable ? 2 : 1);
         }
 
         void StopHubMedia()
@@ -67,54 +87,6 @@ namespace Cocorico
             Get<Button>("FilterAll").Background = value == "Todos" ? Soft : ControlFill;
             Get<Button>("FilterFavorites").Background = value == "Favoritas" ? Soft : ControlFill;
             Get<Button>("FilterRecent").Background = value == "Recientes" ? Soft : ControlFill;
-        }
-
-        void FindFromHome()
-        {
-            var query = Get<TextBox>("AssistantTask");
-            string task = query.Text.Trim();
-            var result = Get<ContentControl>("HomeResult");
-            if (task.Length == 0)
-            {
-                result.Content = Label("Escribe una tarea para empezar.");
-                query.Focus();
-                return;
-            }
-            List<AgentRunner.Match> matches = AgentRunner.Recommend(task, All);
-            var content = new StackPanel();
-            var heading = Label(matches.Count == 0 ? "No encontramos una skill para esta tarea" : "Skills relacionadas");
-            heading.FontWeight = FontWeights.SemiBold;
-            heading.Margin = new Thickness(0, 0, 0, 8);
-            content.Children.Add(heading);
-            var actions = new WrapPanel { Margin = new Thickness(0, 7, 0, 0) };
-            if (matches.Count == 0)
-            {
-                var create = AssistantButton(actions, "Crear borrador", true);
-                create.Click += (s, e) => Run(() => OpenAssistant(task, AssistantAction.Create));
-            }
-            else
-            {
-                foreach (var match in matches.Take(3))
-                {
-                    var row = new WrapPanel { Margin = new Thickness(0, 3, 0, 10) };
-                    var name = Label(match.Copy.Key);
-                    name.FontSize = 20;
-                    name.FontWeight = FontWeights.SemiBold;
-                    content.Children.Add(name);
-                    var why = Label(match.Evidence + " · " + match.Agents);
-                    why.Foreground = Muted;
-                    why.Margin = new Thickness(0, 5, 0, 0);
-                    content.Children.Add(why);
-                    var open = AssistantButton(row, "Ver ficha");
-                    open.Click += (s, e) => Run(() => OpenLibraryPreview(match.Copy.Key, match.Copy.File));
-                    content.Children.Add(row);
-                }
-            }
-            content.Children.Add(actions);
-            result.Content = new Border { Background = Paint("#29282E"), BorderBrush = Paint("#3D3B45"),
-                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
-                Padding = new Thickness(15), Child = content };
-            Get<Button>("EmptySearch").Style = (Style)window.Resources["Chip"];
         }
 
         void OpenSkillCard(string key, string path)
@@ -183,7 +155,44 @@ namespace Cocorico
 
         StackPanel WorkColumn()
         {
-            return new StackPanel { Margin = (Thickness)window.Resources["PageInset"], MaxWidth = 780 };
+            return new StackPanel { Margin = (Thickness)window.Resources["PageInset"], MaxWidth = (double)window.Resources["PageWidth"] };
+        }
+
+        DockPanel PageHeader(Panel page, string heading, string subtitle = null)
+        {
+            var header = new DockPanel { Margin = (Thickness)window.Resources["SectionGap"], LastChildFill = false };
+            var text = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
+            var title = Label(heading);
+            title.FontSize = (double)window.Resources["TitleSize"];
+            title.FontWeight = FontWeights.SemiBold;
+            text.Children.Add(title);
+            if (!String.IsNullOrEmpty(subtitle))
+            {
+                var detail = Label(subtitle);
+                detail.Foreground = Muted;
+                detail.FontSize = (double)window.Resources["SupportSize"];
+                detail.Margin = new Thickness(0, 4, 0, 0);
+                text.Children.Add(detail);
+            }
+            page.Children.Add(header);
+            header.Children.Add(text);
+            return header;
+        }
+
+        StackPanel HeaderActions(DockPanel header)
+        {
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
+            DockPanel.SetDock(actions, Dock.Right);
+            header.Children.Insert(0, actions);
+            header.LastChildFill = true;
+            return actions;
+        }
+
+        void SetIcon(Button button, string glyph, string name)
+        {
+            button.Content = new TextBlock { Text = glyph, FontFamily = (FontFamily)window.Resources["IconFont"] };
+            button.ToolTip = name;
+            Accessible(button, name);
         }
 
         void RenderSkillCard(List<Copy> copies)
@@ -195,18 +204,17 @@ namespace Cocorico
             var column = WorkColumn();
             pane.Content = column;
             pane.ScrollToTop();
-            var title = Label(selected.Key);
-            title.FontSize = 32; title.FontWeight = FontWeights.SemiBold;
-            column.Children.Add(title);
+            var header = PageHeader(column, selected.Key, selected.Label);
+            var headerActions = HeaderActions(header);
             var description = Label(String.IsNullOrWhiteSpace(selected.Description) ? "Esta skill todavía no tiene descripción." : selected.Description);
             description.Foreground = Muted;
-            description.Margin = new Thickness(0, 7, 0, 10);
+            description.Margin = (Thickness)window.Resources["RowGap"];
             column.Children.Add(description);
 
             var installed = copies.Where(Installed).Select(copy => copy.Root.Agent).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var locations = Label(installed.Length == 0 ? "Sin instalar" : "Disponible en " + String.Join(" · ", installed));
             locations.Foreground = Accent;
-            locations.Margin = new Thickness(0, 0, 0, 11);
+            locations.Margin = (Thickness)window.Resources["RowGap"];
             column.Children.Add(locations);
             string issue = CatalogWarning(selected);
             if (issue.Length != 0)
@@ -221,15 +229,16 @@ namespace Cocorico
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             if (!providers.Any(agent => Same(agent, hubAgent))) hubAgent = providers.FirstOrDefault();
             var agentBox = new ComboBox { ItemsSource = providers, SelectedItem = hubAgent, Width = 125,
-                Margin = new Thickness(0, 0, 8, 6) };
+                Margin = new Thickness(0, 0, 8, 4) };
             Accessible(agentBox, "Agente para instalar o usar la skill");
-            actionRow.Children.Add(agentBox);
+            headerActions.Children.Add(agentBox);
             bool installedHere = copies.Any(copy => CanInvokeFromCard(copy, hubAgent));
-            var primary = AssistantButton(actionRow, installedHere ? "Copiar comando" : "Instalar en…", true);
+            var primary = AssistantButton(headerActions, installedHere ? "Copiar comando" : "Instalar en…", true);
             primary.IsEnabled = installedHere || (Manifest.Read(selected.Text).RequiredProblem().Length == 0 && hubAgent != null);
             var edit = AssistantButton(actionRow, "Editar");
-            var test = AssistantButton(actionRow, "Probar");
-            var more = AssistantButton(actionRow, "Más acciones ▾");
+            var test = AssistantButton(actionRow, "Probar con agente");
+            var more = AssistantButton(actionRow, "Más acciones");
+            SetIcon(more, "\uE712", "Más acciones");
             primary.Click += (s, e) => Run(() =>
             {
                 Copy installedCopy = copies.FirstOrDefault(copy => CanInvokeFromCard(copy, hubAgent));
@@ -242,7 +251,7 @@ namespace Cocorico
                 else WithCardCopy(() => InstallMenu(primary, hubAgent));
             });
             edit.Click += (s, e) => Run(() => { if (EditPickerCopy(selected)) DisplayPreview(false); });
-            test.Click += (s, e) => Run(() => OpenTestPage(selected, Get<TextBox>("AssistantTask").Text));
+            test.Click += (s, e) => Run(() => OpenTestPage(selected, String.Empty));
             more.Click += (s, e) => Run(() => CardActions(more));
             agentBox.SelectionChanged += (s, e) =>
             {
@@ -258,7 +267,7 @@ namespace Cocorico
             {
                 var selector = CopySelector("Copia que se muestra en la ficha", copies);
                 selector.SelectedItem = copies.First(copy => Same(copy.File, selected.File));
-                selector.Margin = new Thickness(0, 0, 0, 10);
+                selector.Margin = (Thickness)window.Resources["RowGap"];
                 selector.MaxWidth = 280;
                 selector.HorizontalAlignment = HorizontalAlignment.Left;
                 column.Children.Add(selector);
@@ -274,8 +283,8 @@ namespace Cocorico
                 };
             }
 
-            AddSkillDetails(column, selected, copies, providers);
             AttachHubDemo(column, selected, true);
+            AddSkillDetails(column, selected, copies, providers);
             var estimate = new TextBlock { FontSize = 12, Margin = new Thickness(0, 12, 0, 0), TextWrapping = TextWrapping.Wrap };
             ShowTokens(estimate, selected.Description, selected.Text);
             column.Children.Add(estimate);
@@ -344,7 +353,7 @@ namespace Cocorico
             Option(menu, "Historial de versiones…", () => WithCardCopy(History));
             if (sourceRecords.ContainsKey(skill.Key))
                 Option(menu, "Buscar actualizaciones de la skill…", () => WithCardCopy(CheckSourceUpdate));
-            Option(menu, "Mejorar con el asistente…", () => OpenAssistant(Get<TextBox>("AssistantTask").Text, AssistantAction.Improve, skill));
+            Option(menu, "Mejorar con el asistente…", () => OpenAssistant(String.Empty, AssistantAction.Improve, skill));
             Option(menu, "Abrir carpeta", () => Process.Start("explorer.exe", "\"" + Path.GetDirectoryName(skill.File) + "\""));
             menu.IsOpen = true;
         }

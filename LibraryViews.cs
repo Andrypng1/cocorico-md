@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace Cocorico
 {
@@ -14,13 +15,50 @@ namespace Cocorico
     {
         public string Name { get; set; }
         public string Agents { get; set; }
+        public LibraryAgentBadge[] AgentBadges { get; set; }
         public int Warnings { get; set; }
         public DateTime Modified { get; set; }
         public int Size { get; set; }
     }
 
+    public sealed class LibraryAgentBadge
+    {
+        public string Name { get; set; }
+        public string Icon { get; set; }
+        public Brush Color { get; set; }
+        public Geometry Mark { get; set; }
+        public Visibility MarkVisibility { get { return Mark == null ? Visibility.Collapsed : Visibility.Visible; } }
+        public Visibility TextVisibility { get { return Mark == null ? Visibility.Visible : Visibility.Collapsed; } }
+    }
+
     sealed partial class App
     {
+        static readonly Geometry ChatGptMark = MakeChatGptMark();
+
+        static Geometry MakeChatGptMark()
+        {
+            var mark = new GeometryGroup();
+            for (int arm = 0; arm < 6; arm++)
+            {
+                var ribbon = Geometry.Parse("M 12,3 C 8,1 4,4 4,8 L 4,13 11,17").Clone();
+                ribbon.Transform = new RotateTransform(60 * arm, 12, 12);
+                mark.Children.Add(ribbon);
+            }
+            mark.Freeze();
+            return mark;
+        }
+
+        static LibraryAgentBadge AgentBadge(string agent)
+        {
+            if (Regex.IsMatch(agent, @"chat[\s-]*gpt", RegexOptions.IgnoreCase))
+                return new LibraryAgentBadge { Name = agent, Mark = ChatGptMark, Color = Paint("#6EDFC0") };
+            if (agent.IndexOf("claude", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new LibraryAgentBadge { Name = agent, Icon = "✳", Color = Paint("#F2A489") };
+            if (agent.IndexOf("codex", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new LibraryAgentBadge { Name = agent, Mark = ChatGptMark, Color = Accent };
+            return new LibraryAgentBadge { Name = agent, Icon = agent.Substring(0, 1).ToUpperInvariant(), Color = Muted };
+        }
+
         void InitializeLibraryTable()
         {
             var table = Get<DataGrid>("LibraryTable");
@@ -62,6 +100,13 @@ namespace Cocorico
                     foreach (var sortBy in sorting)
                         if (column.SortMemberPath == sortBy.PropertyName) column.SortDirection = sortBy.Direction;
             }
+            bool empty = rows.Count == 0;
+            bool hasSkills = All.Any();
+            table.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+            Get<StackPanel>("LibraryEmpty").Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+            Get<TextBlock>("LibraryEmptyText").Text = hasSkills ? "Ninguna skill coincide con la búsqueda y los filtros."
+                : "Importa una skill para empezar tu biblioteca.";
+            Get<Button>("LibraryEmptyAction").Content = hasSkills ? "Limpiar búsqueda y filtros" : "Importar";
             table.SelectedItem = rows.FirstOrDefault(row => Same(row.Name, selected));
         }
 
@@ -111,4 +156,6 @@ namespace Cocorico
         }
     }
 }
+
+
 

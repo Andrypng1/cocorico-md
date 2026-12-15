@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -49,7 +49,7 @@ namespace Cocorico
             Status("Importando skill…");
             Work(() => ImportPackage(path, library.Data, destination), copy =>
             {
-                try { Show(copy); }
+                try { Show(copy); importedHighlight = copy.Key; }
                 finally { FinishPackage("Skill importada · Usa Instalar en… para elegir el agente.", true); }
             }, error =>
             {

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -98,6 +98,7 @@ namespace Cocorico
                 panel.Children.Add(button);
             }
             panel.Visibility = panel.Children.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            Get<StackPanel>("NoRecentSkills").Visibility = panel.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         static bool IsFavoriteControl(DependencyObject node)

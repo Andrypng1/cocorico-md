@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -123,6 +123,14 @@ namespace Cocorico
             var roots = new List<SkillRoot> { Drafts,
                 new SkillRoot("Codex", "Usuario", Path.Combine(Home, ".agents", "skills")),
                 new SkillRoot("Claude Code", "Usuario", Path.Combine(claude, "skills")) };
+
+            string chatgpt = Path.Combine(Home, ".chatgpt", "skills");
+            if (Directory.Exists(chatgpt)) roots.Add(new SkillRoot("ChatGPT", "Usuario", chatgpt));
+            if (Project.Length != 0)
+            {
+                string projectChatgpt = Path.Combine(Project, ".chatgpt", "skills");
+                if (Directory.Exists(projectChatgpt)) roots.Add(new SkillRoot("ChatGPT", "Proyecto", projectChatgpt));
+            }
 
             string codex = Environment.GetEnvironmentVariable("CODEX_HOME");
             if (String.IsNullOrWhiteSpace(codex)) codex = Path.Combine(Home, ".codex");

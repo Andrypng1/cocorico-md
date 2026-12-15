@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -124,7 +124,11 @@ namespace Cocorico
             bool replace = File.Exists(target);
             StartRemoteWork("Exportando skills…");
             Work(() => WriteSkillsZip(skills, target, replace), count =>
-                FinishPackage("ZIP exportado · " + count + " " + (count == 1 ? "skill" : "skills") + " · " + target, false), error =>
+            {
+                var names = skills.Select(skill => skill.Text == null ? Path.GetFileName(Path.GetDirectoryName(skill.Source)) : Manifest.Read(skill.Text).Name);
+                ShowReceipt(names, Path.GetFileName(target));
+                FinishPackage("ZIP exportado · " + count + " " + (count == 1 ? "skill" : "skills") + " · " + target, false);
+            }, error =>
                 {
                     FinishPackage("No se pudo exportar el ZIP.", false);
                     Report(error);

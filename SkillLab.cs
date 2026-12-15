@@ -18,17 +18,12 @@ namespace Cocorico
             pane.Content = page;
             pane.ScrollToTop();
 
+            var header = PageHeader(page, "Comparar versiones", "$" + original.Key + " · " + agent);
+            var compare = AssistantButton(HeaderActions(header), "Comparar A y B", true);
             var backRow = new WrapPanel();
             page.Children.Add(backRow);
-            var back = AssistantButton(backRow, "‹  Volver a la prueba");
-            var heading = Label("Comparar versiones");
-            heading.FontSize = 30;
-            heading.FontWeight = FontWeights.SemiBold;
-            page.Children.Add(heading);
-            var subtitle = Label("$" + original.Key + " · " + agent);
-            subtitle.Foreground = Accent;
-            subtitle.Margin = new Thickness(0, 6, 0, 16);
-            page.Children.Add(subtitle);
+            var back = AssistantButton(backRow, "Volver a la prueba");
+            back.ContentTemplate = (DataTemplate)window.Resources["BackLabel"];
 
             var options = new WrapPanel();
             page.Children.Add(options);
@@ -50,12 +45,9 @@ namespace Cocorico
                 Margin = new Thickness(0, 5, 0, 10) };
             Accessible(task, "Caso compartido por ambas versiones");
             page.Children.Add(task);
-            var row = new WrapPanel();
-            page.Children.Add(row);
-            var compare = AssistantButton(row, "Comparar A y B", true);
             var notice = Label("El mismo agente recibe el mismo caso para ambas versiones, en solo lectura.");
             notice.Foreground = Muted;
-            notice.FontSize = 12;
+            notice.FontSize = (double)window.Resources["SupportSize"];
             page.Children.Add(notice);
             var outcome = new ContentControl { Margin = new Thickness(0, 16, 0, 0) };
             page.Children.Add(outcome);
@@ -194,7 +186,7 @@ namespace Cocorico
         {
             var layout = new StackPanel();
             var heading = Label("Resultados");
-            heading.FontSize = 21;
+            heading.FontSize = (double)window.Resources["SectionSize"];
             heading.FontWeight = FontWeights.SemiBold;
             layout.Children.Add(heading);
             var columns = new Grid { Margin = new Thickness(0, 10, 0, 0) };

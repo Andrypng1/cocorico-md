@@ -19,18 +19,12 @@ namespace Cocorico
             pane.Content = column;
             pane.ScrollToTop();
 
-            var back = new Button { Content = "‹  Volver a la ficha", Style = (Style)window.Resources["Chip"],
-                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12) };
+            var header = PageHeader(column, "Probar con un agente", selected.Key + " · " + selected.Label);
+            var run = AssistantButton(HeaderActions(header), "Ejecutar prueba", true);
+            var back = new Button { Content = "Volver a la ficha", ContentTemplate = (DataTemplate)window.Resources["BackLabel"], Style = (Style)window.Resources["Chip"],
+                HorizontalAlignment = HorizontalAlignment.Left, Margin = (Thickness)window.Resources["RowGap"] };
             back.Click += (s, e) => Run(() => OpenLibraryPreview(selected.Key, selected.File));
             column.Children.Add(back);
-            var title = Label("Probar con un agente");
-            title.FontSize = 30;
-            title.FontWeight = FontWeights.SemiBold;
-            column.Children.Add(title);
-            var skill = Label(selected.Key + " · " + selected.Label);
-            skill.Foreground = Accent;
-            skill.Margin = new Thickness(0, 7, 0, 16);
-            column.Children.Add(skill);
 
             var controls = new WrapPanel();
             column.Children.Add(controls);
@@ -54,13 +48,12 @@ namespace Cocorico
             column.Children.Add(task);
             var runRow = new WrapPanel();
             column.Children.Add(runRow);
-            var run = AssistantButton(runRow, "Ejecutar prueba", true);
             var compare = AssistantButton(runRow, "Comparar versiones");
             var history = AssistantButton(runRow, "Historial de pruebas");
             history.Click += (s, e) => Run(ShowTestHistory);
             var notice = Label("La prueba envía el caso al agente seleccionado y accede al proyecto en solo lectura.");
             notice.Foreground = Muted;
-            notice.FontSize = 12;
+            notice.FontSize = (double)window.Resources["SupportSize"];
             notice.Margin = new Thickness(0, 4, 0, 0);
             column.Children.Add(notice);
             testOutcome = new ContentControl { Margin = new Thickness(0, 19, 0, 0) };
@@ -112,12 +105,12 @@ namespace Cocorico
         void RenderAgentOutcome(string agent, string project, Copy skill, string reply)
         {
             if (hubPage != HubPage.Test || hubSkill == null || !Same(hubSkill.File, skill.File) || testOutcome == null)
-                OpenTestPage(skill, Get<TextBox>("AssistantTask").Text, agent, project);
+                OpenTestPage(skill, String.Empty, agent, project);
             if (hubPage != HubPage.Test || testOutcome == null) return;
             StopHubMedia();
             var result = new StackPanel();
             var heading = Label("Resultado de " + agent);
-            heading.FontSize = 21;
+            heading.FontSize = (double)window.Resources["SectionSize"];
             heading.FontWeight = FontWeights.SemiBold;
             heading.Margin = new Thickness(0, 0, 0, 9);
             result.Children.Add(heading);

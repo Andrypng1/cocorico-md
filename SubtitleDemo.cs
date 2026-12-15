@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Automation;
@@ -11,8 +11,8 @@ namespace Cocorico
     sealed class SubtitleDemo : StackPanel
     {
         public const string SkillName = "subtitulos-uno-a-uno";
-        static readonly int[] Starts = { 180, 450, 690, 1120, 1450 };
-        static readonly string[] Words = { "así", "se", "mueven", "mis", "subtítulos" };
+        static readonly int[] Starts = { 180, 690, 1250 };
+        static readonly string[] Words = { "Hoy", "empieza", "todo" };
         internal const int DurationMs = 2250;
         const int ZoomMs = 100;
         readonly Stopwatch clock = new Stopwatch();
@@ -29,7 +29,7 @@ namespace Cocorico
             replay.Click += (sender, args) => Play();
             DockPanel.SetDock(replay, Dock.Right);
             toolbar.Children.Add(replay);
-            toolbar.Children.Add(new TextBlock { Text = "Demo · una palabra en pantalla", FontSize = 14,
+            toolbar.Children.Add(new TextBlock { Text = "Ejemplo simulado · palabra por palabra", FontSize = 14,
                 FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
             Children.Add(toolbar);
 
@@ -39,7 +39,7 @@ namespace Cocorico
                 Background = new SolidColorBrush(Color.FromRgb(24, 19, 34)),
                 Child = new Viewbox { Child = scene, Height = 244, StretchDirection = StretchDirection.DownOnly } };
             scene.Background = new LinearGradientBrush(Color.FromRgb(65, 50, 45), Color.FromRgb(37, 29, 39), 65);
-            AutomationProperties.SetName(stage, "Demostración vertical de subtítulos: así se mueven mis subtítulos");
+            AutomationProperties.SetName(stage, "Demostración vertical de subtítulos: Hoy empieza todo");
             Children.Add(stage);
 
             word = new TextBlock { Width = 160, Height = 32, TextAlignment = TextAlignment.Center,
@@ -78,7 +78,7 @@ namespace Cocorico
             int index = WordIndex(elapsed);
             if (index < 0) return 1;
             double amount = Math.Min(1, (elapsed - Starts[index]) / (double)ZoomMs);
-            return 1 - .02 * Math.Pow(1 - amount, 3);
+            return 1 - .04 * Math.Pow(1 - amount, 3);
         }
 
         void RenderAt(long elapsed)
